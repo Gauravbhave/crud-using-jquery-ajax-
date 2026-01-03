@@ -1,0 +1,552 @@
+﻿<html>
+<head>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+</head>
+<body>
+
+    <button id="mybtnformodal" class="btn btn-primary">Add Student</button>
+
+    <div class="modal fade" id="actualmodel" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Add / Edit Student</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <input type="text" id="myinpname" class="form-control mb-2" placeholder="Enter student name" />
+                    <input type="number" id="myinpage" class="form-control mb-2" placeholder="Enter student age" />
+                    <input type="email" id="myinpemail" class="form-control mb-2" placeholder="Enter student email" />
+
+                    <select id="mycountry" class="form-control mb-2">
+                        <option value="">Select country</option>
+                        @foreach (var item in ViewBag.allcountry)
+                        {
+                            <option value="@item.country_id">@item.country_name</option>
+                        }
+                    </select>
+
+                    <select id="mystate" class="form-control mb-2">
+                        <option value="">Select State</option>
+                    </select>
+
+                    <select id="mycity" class="form-control mb-2">
+                        <option value="">Select City</option>
+                    </select>
+
+                    <select id="myvillege" class="form-control mb-2">
+                        <option value="">Select Village</option>
+                    </select>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-success" id="mybtnforsave">Save</button>
+                    <button type="button" class="btn btn-primary" id="mybuttonforupdate">Update</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+
+    <!-- Delete Student Details Modal -->
+    <div class="modal fade" id="deletemodel" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Delete Student Confirmation</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <label>Name</label>
+                            <input type="text" id="del_name" class="form-control" readonly />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label>Age</label>
+                            <input type="text" id="del_age" class="form-control" readonly />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label>Email</label>
+                            <input type="text" id="del_email" class="form-control" readonly />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label>Country</label>
+                            <input type="text" id="del_country" class="form-control" readonly />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label>State</label>
+                            <input type="text" id="del_state" class="form-control" readonly />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label>City</label>
+                            <input type="text" id="del_city" class="form-control" readonly />
+                        </div>
+
+                        <div class="col-md-12">
+                            <label>Village</label>
+                            <input type="text" id="del_villege" class="form-control" readonly />
+                        </div>
+                    </div>
+
+                    <p class="text-danger mt-3 mb-0">
+                        ⚠️ This action cannot be undone.
+                    </p>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button class="btn btn-danger" id="confirmDeleteBtn">
+                        Delete
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <hr />
+
+    <input type = "text" id = "mysearch" placeholder = "Enter student name"/>
+
+    <button onclick = "sortage('asc')">Age ↑ </button>
+    <button onclick = "sortage('desc')">Age ↓</button>
+
+    <br />
+
+
+    <select id="ageFilter" class="form-select w-25">
+    <option value="">-- Select Filter --</option>
+    <option value="all">All</option>
+    <option value="teenager">Teenager</option>
+    <option value="adult">Adult</option>
+    <option value="old">Old</option>
+</select>
+
+
+    <table class="table border-2">
+        <thead>
+            <tr>
+                <th>Id</th>
+                <th>Name</th>
+                <th>Age</th>
+                <th>Email</th>
+                <th>Country</th>
+                <th>State</th>
+                <th>City</th>
+                <th>Village</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody id="mytblbody"></tbody>
+    </table>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        let stdmodal = new bootstrap.Modal(document.getElementById('actualmodel'));
+        let editStudentId = null;
+
+        $(document).ready(function(){
+
+            loadstudent();
+
+            // Show Add Modal
+            $("#mybtnformodal").click(function(){
+                editStudentId = null; // New Student
+                $("#myinpname,#myinpage,#myinpemail").val('');
+                $("#mycountry,#mystate,#mycity,#myvillege").val('');
+                stdmodal.show();
+            });
+
+            // Load states on country change
+            $("#mycountry").change(function(){
+                let c_id = $(this).val();
+                $.ajax({
+                    url : '/api/Student/country/' + c_id,
+                    type: 'GET',
+                    success: function(states){
+                        $("#mystate").empty().append('<option value="">Select State</option>');
+                        $.each(states,function(i,s){ $("#mystate").append(`<option value="${s.state_id}">${s.state_name}</option>`); });
+                    },
+                    error: function(){ $("#mystate").empty().append('<option value="">No state found</option>'); }
+                });
+            });
+
+            // Load cities on state change
+            $("#mystate").change(function(){
+                let s_id = $(this).val();
+                $.ajax({
+                    url : '/api/Student/state/' + s_id,
+                    type: 'GET',
+                    success: function(cities){
+                        $("#mycity").empty().append('<option value="">Select City</option>');
+                        $.each(cities,function(i,c){ $("#mycity").append(`<option value="${c.city_id}">${c.city_name}</option>`); });
+                    },
+                    error: function(){ $("#mycity").empty().append('<option value="">No city found</option>'); }
+                });
+            });
+
+            // Load villages on city change
+            $("#mycity").change(function(){
+                let city_id = $(this).val();
+                $.ajax({
+                    url : '/api/Student/city/' + city_id,
+                    type: 'GET',
+                    success: function(villages){
+                        $("#myvillege").empty().append('<option value="">Select Village</option>');
+                        $.each(villages,function(i,v){ $("#myvillege").append(`<option value="${v.villege_id}">${v.villege_name}</option>`); });
+                    },
+                    error: function(){ $("#myvillege").empty().append('<option value="">No village found</option>'); }
+                });
+            });
+
+            // Save Student
+            $("#mybtnforsave").click(function(){
+                let obj = {
+                    student_name: $("#myinpname").val(),
+                    student_age: parseInt($("#myinpage").val()),
+                    student_email: $("#myinpemail").val(),
+                    country_id: parseInt($("#mycountry").val()),
+                    state_id: parseInt($("#mystate").val()),
+                    city_id: parseInt($("#mycity").val()),
+                    villege_id: parseInt($("#myvillege").val())
+                };
+
+                let url = '/api/Student';
+                let type = 'POST';
+                if(editStudentId) { url += '/' + editStudentId; type='PUT'; }
+
+                $.ajax({
+                    url: url,
+                    type: type,
+                    data: JSON.stringify(obj),
+                    contentType: "application/json",
+                    success: function(){
+                        stdmodal.hide();
+                        loadstudent();
+                    },
+                    error: function(xhr){ alert("Error: "+xhr.responseText); }
+                });
+            });
+
+        });
+
+        // Load Students
+        function loadstudent(){
+            $.ajax({
+                url: '/api/Student/',
+                type: 'GET',
+                success: function(res){
+                    let html = '';
+                    $("#mytblbody").empty();
+                    $.each(res,function(i,item){
+                        html += `<tr>
+                            <td>${item.stdudent_id}</td>
+                            <td>${item.student_name}</td>
+                            <td>${item.student_age}</td>
+                            <td>${item.student_email}</td>
+                            <td>${item.dirjumpcountry?.country_name ?? ''}</td>
+                            <td>${item.dirstatejump?.state_name ?? ''}</td>
+                            <td>${item.dirjumpcity?.city_name ?? ''}</td>
+                            <td>${item.dirjumpvillege?.villege_name ?? ''}</td>
+                            <td>
+                                <button onclick="editStudent(${item.stdudent_id})">Edit</button>
+                                <button onclick="deleteStudent(${item.stdudent_id})">Delete</button>
+                                <button onclick="detailStudent(${item.stdudent_id})">Details</button>
+                            </td>
+                        </tr>`;
+                    });
+                    $("#mytblbody").append(html);
+                }
+            });
+        }
+
+        // Edit student
+        function editStudent(id){
+            editStudentId = id;
+            $.ajax({
+                url: '/api/Student/' + id,
+                type: 'GET',
+                success: function(res){
+                    stdmodal.show();
+                    $("#myinpname").val(res.student_name);
+                    $("#myinpage").val(res.student_age);
+                    $("#myinpemail").val(res.student_email);
+
+                    // Pre-select cascading dropdowns
+                    $("#mycountry").val(res.country_id).trigger('change');
+                    setTimeout(()=>{ $("#mystate").val(res.state_id).trigger('change'); },500);
+                    setTimeout(()=>{ $("#mycity").val(res.city_id).trigger('change'); },1000);
+                    setTimeout(()=>{ $("#myvillege").val(res.villege_id); },1500);
+                }
+            });
+        }
+    
+
+
+        $("#mybuttonforupdate").click(function(){
+        
+            let updatedstuobject = {
+
+                    student_name: $("#myinpname").val(),
+                    student_age: parseInt($("#myinpage").val()),
+                    student_email: $("#myinpemail").val(),
+                    country_id: parseInt($("#mycountry").val()),
+                    state_id: parseInt($("#mystate").val()),
+                    city_id: parseInt($("#mycity").val()),
+                    villege_id: parseInt($("#myvillege").val())
+            }
+
+            $.ajax({
+                url : '/api/Student/' + editStudentId ,
+                type : 'PUT',
+                data: JSON.stringify(updatedstuobject),
+                contentType: "application/json",
+                success : function(updateresponse)
+                {
+                    alert("Student update Successfully !");
+                    stdmodal.hide();
+                    loadstudent();
+                },
+                error : function(err)
+                {
+                    alert("error occupied while updating student !")
+                    console.log(err);
+                }
+            })       
+        })
+
+
+        let deleteStudentId = 0;
+        let deleteModal = new bootstrap.Modal(document.getElementById('deletemodel'));
+
+        function deleteStudent(id)
+        {
+            deleteStudentId = id;
+
+            $.ajax({
+                url : '/api/Student/' + id,
+                type : 'GET',
+                success: function (res) {
+                    
+                $("#del_name").val(res.student_name);
+                $("#del_age").val(res.student_age);
+                $("#del_email").val(res.student_email);
+                $("#del_country").val(res.dirjumpcountry?.country_name ?? '');
+                $("#del_state").val(res.dirstatejump?.state_name ?? '');
+                $("#del_city").val(res.dirjumpcity?.city_name ?? '');
+                $("#del_villege").val(res.dirjumpvillege?.villege_name ?? '');
+            
+                deleteModal.show();
+
+                },
+                error: function () {
+                    alert("Enable to load student details");
+                }
+            })
+        }
+
+
+
+        $("#confirmDeleteBtn").click(function(){
+        
+            $.ajax({
+                url : 'api/Student/' + deleteStudentId,
+                type : 'DELETE',
+                success : function(response)
+                {
+                    alert("Student Delete Successfully !"),
+                    deleteModal.hide();
+                    loadstudent();
+                },
+                error : function(err)
+                {
+                    alert("error occupied while deleting student !");
+                    console.log(err);
+                }
+            })
+
+        })
+
+        // function = live searching !!
+
+        $("#mysearch").on("keyup", function (){
+        
+            var inputvalue = $("#mysearch").val();
+
+            if(inputvalue == "")
+            {
+                loadstudent();
+                return;
+            }
+
+            $.ajax({
+            
+                url : '/api/Student/search/' + inputvalue,
+                type : 'GET' , 
+                success : function(res)
+                {
+                let html = '';
+                    $("#mytblbody").empty();
+                    $.each(res,function(i,item){
+                        html += `<tr>
+                            <td>${item.stdudent_id}</td>
+                            <td>${item.student_name}</td>
+                            <td>${item.student_age}</td>
+                            <td>${item.student_email}</td>
+                            <td>${item.dirjumpcountry?.country_name ?? ''}</td>
+                            <td>${item.dirstatejump?.state_name ?? ''}</td>
+                            <td>${item.dirjumpcity?.city_name ?? ''}</td>
+                            <td>${item.dirjumpvillege?.villege_name ?? ''}</td>
+                            <td>
+                                <button onclick="editStudent(${item.stdudent_id})">Edit</button>
+                                <button onclick="deleteStudent(${item.stdudent_id})">Delete</button>
+                                <button onclick="detailStudent(${item.stdudent_id})">Details</button>
+                            </td>
+                        </tr>`;
+                    });
+                    $("#mytblbody").append(html);
+                },
+                error : function(err)
+                {
+                    $("#mytblbody").empty();
+
+                    $("#mytblbody").html(`
+                        <tr>
+                            <td colspan="9" style="text-align:center;color:red;">
+                                No student found
+                            </td>
+                        </tr>
+                    `);
+                }
+
+            })
+        
+        })
+
+
+        function sortage (order)
+        {
+            $.ajax({
+
+            url : '/api/Student/sort/age/' + order,
+            type : 'GET' , 
+                success : function(res)
+                {
+                let html = '';
+                    $("#mytblbody").empty();
+                    $.each(res,function(i,item){
+                        html += `<tr>
+                            <td>${item.stdudent_id}</td>
+                            <td>${item.student_name}</td>
+                            <td>${item.student_age}</td>
+                            <td>${item.student_email}</td>
+                            <td>${item.dirjumpcountry?.country_name ?? ''}</td>
+                            <td>${item.dirstatejump?.state_name ?? ''}</td>
+                            <td>${item.dirjumpcity?.city_name ?? ''}</td>
+                            <td>${item.dirjumpvillege?.villege_name ?? ''}</td>
+                            <td>
+                                <button onclick="editStudent(${item.stdudent_id})">Edit</button>
+                                <button onclick="deleteStudent(${item.stdudent_id})">Delete</button>
+                                <button onclick="detailStudent(${item.stdudent_id})">Details</button>
+                            </td>
+                        </tr>`;
+                    });
+                    $("#mytblbody").append(html);
+                },
+                error : function(err)
+                {
+                    $("#mytblbody").empty();
+
+                    $("#mytblbody").html(`
+                        <tr>
+                            <td colspan="9" style="text-align:center;color:red;">
+                                No student found
+                            </td>
+                        </tr>
+                    `);
+                }
+            
+            })
+        
+        }
+
+
+
+        $("#ageFilter").change(function () {
+
+                var filtervalue = $("#ageFilter").val();
+
+                if (filtervalue === "") {
+                    $("#mytblbody").empty();
+                    return;
+                }
+
+                    $.ajax({
+                        url: '/api/Student/filter/' + filtervalue,
+                        type: 'GET',
+                        success: function (res) {
+
+                            let html = '';
+                            $("#mytblbody").empty();
+
+                            if (res.length === 0) {
+                                html = `
+                                    <tr>
+                                        <td colspan="9" style="text-align:center;color:red;">
+                                            No student found
+                                        </td>
+                                    </tr>`;
+                            } else {
+                                $.each(res, function (i, item) {
+                                    html += `
+                                        <tr>
+                                            <td>${item.stdudent_id}</td>
+                                            <td>${item.student_name}</td>
+                                            <td>${item.student_age}</td>
+                                            <td>${item.student_email}</td>
+                                            <td>${item.dirjumpcountry?.country_name ?? ''}</td>
+                                            <td>${item.dirstatejump?.state_name ?? ''}</td>
+                                            <td>${item.dirjumpcity?.city_name ?? ''}</td>
+                                            <td>${item.dirjumpvillege?.villege_name ?? ''}</td>
+                                            <td>
+                                                <button onclick="editStudent(${item.stdudent_id})">Edit</button>
+                                                <button onclick="deleteStudent(${item.stdudent_id})">Delete</button>
+                                                <button onclick="detailStudent(${item.stdudent_id})">Details</button>
+                                            </td>
+                                        </tr>`;
+                                });
+                            }
+
+                            $("#mytblbody").append(html);
+                        },
+                        error: function (err) {
+                            console.log(err);
+                            alert("Something went wrong while filtering");
+                        }
+                    });
+                });
+
+        
+
+    </script>
+</body>
+</html>
